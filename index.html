@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>福岡行程管家</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap');
+        :root {
+            --bg-color: #F7F3EB;
+            --card-bg: #FFFFFF;
+            --accent-color: #5D4037;
+            --highlight: #D4A373;
+            --timeline-line: #E0D8C8;
+        }
+        body { 
+            font-family: 'Noto Sans TC', sans-serif; 
+            background-color: var(--bg-color); 
+            color: var(--accent-color);
+            -webkit-tap-highlight-color: transparent;
+        }
+        .section-view { display: none; }
+        .section-view.active { display: block; }
+        .day-content { display: none; }
+        .day-content.active { display: block; }
+        .date-btn.active { background-color: #4E342E; color: #F7F3EB; }
+        
+        /* 時間軸線條 */
+        .timeline-container::before {
+            content: '';
+            position: absolute;
+            left: 7px;
+            top: 10px;
+            bottom: 10px;
+            width: 2px;
+            border-left: 2px dashed var(--timeline-line);
+        }
+        
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        
+        .timeline-dot {
+            width: 16px;
+            height: 16px;
+            border-radius: 9999px;
+            background-color: var(--highlight);
+            border: 4px solid white;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+            z-index: 1;
+        }
+
+        .nav-item.active { opacity: 1; color: #3E2723; }
+        .nav-item { opacity: 0.3; transition: all 0.3s; }
+
+        /* 交通資訊方塊 */
+        .transport-square {
+            background-color: #FDFBF7;
+            border: 1px solid #E0D8C8;
+            border-radius: 12px;
+            padding: 10px 14px;
+            margin-top: 8px;
+            cursor: pointer;
+        }
+        .transport-text {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.3s ease-out;
+            font-size: 1.25rem; /* 字體顯著放大 */
+            line-height: 1.7;
+            font-weight: 500;
+        }
+        .transport-text.open {
+            max-height: 600px;
+            margin-top: 14px;
+            padding-bottom: 10px;
+        }
+
+        /* 額外景點組合 */
+        .extra-spot-group {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            width: 100%;
+        }
+        .extra-spot-card {
+            background-color: white;
+            padding: 14px 16px;
+            border-radius: 12px;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+            font-weight: bold;
+            font-size: 0.95rem;
+            flex-grow: 0;
+        }
+        .extra-transport-square {
+            background-color: #FDFBF7;
+            border: 1px dashed #E0D8C8;
+            border-radius: 10px;
+            padding: 10px 14px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body class="max-w-md mx-auto min-h-screen pb-24">
+
+    <!-- Header -->
+    <header class="sticky top-0 z-20 bg-[#F7F3EB]/95 backdrop-blur-sm pt-8 pb-2 px-4">
+        <h1 id="view-title" class="text-2xl font-bold tracking-tight text-[#3E2723] mb-6">福岡行程</h1>
+        
+        <div id="date-scroll" class="flex overflow-x-auto no-scrollbar space-x-3 py-2">
+            <button onclick="showDay(1)" id="btn-1" class="date-btn flex-shrink-0 w-14 h-20 rounded-2xl bg-white shadow-sm flex flex-col items-center justify-center active">
+                <span class="text-[10px] opacity-60 mb-1">WED</span><span class="text-lg font-bold">15</span><span class="text-[9px] opacity-60">07月</span>
+            </button>
+            <button onclick="showDay(2)" id="btn-2" class="date-btn flex-shrink-0 w-14 h-20 rounded-2xl bg-white shadow-sm flex flex-col items-center justify-center">
+                <span class="text-[10px] opacity-60 mb-1">THU</span><span class="text-lg font-bold">16</span><span class="text-[9px] opacity-60">07月</span>
+            </button>
+            <button onclick="showDay(3)" id="btn-3" class="date-btn flex-shrink-0 w-14 h-20 rounded-2xl bg-white shadow-sm flex flex-col items-center justify-center">
+                <span class="text-[10px] opacity-60 mb-1">FRI</span><span class="text-lg font-bold">17</span><span class="text-[9px] opacity-60">07月</span>
+            </button>
+            <button onclick="showDay(4)" id="btn-4" class="date-btn flex-shrink-0 w-14 h-20 rounded-2xl bg-white shadow-sm flex flex-col items-center justify-center">
+                <span class="text-[10px] opacity-60 mb-1">SAT</span><span class="text-lg font-bold">18</span><span class="text-[9px] opacity-60">07月</span>
+            </button>
+            <button onclick="showDay(5)" id="btn-5" class="date-btn flex-shrink-0 w-14 h-20 rounded-2xl bg-white shadow-sm flex flex-col items-center justify-center">
+                <span class="text-[10px] opacity-60 mb-1">SUN</span><span class="text-lg font-bold">19</span><span class="text-[9px] opacity-60">07月</span>
+            </button>
+            <button onclick="showDay(6)" id="btn-6" class="date-btn flex-shrink-0 w-14 h-20 rounded-2xl bg-white shadow-sm flex flex-col items-center justify-center">
+                <span class="text-[10px] opacity-60 mb-1">MON</span><span class="text-lg font-bold">20</span><span class="text-[9px] opacity-60">07月</span>
+            </button>
+            <button onclick="showDay(7)" id="btn-7" class="date-btn flex-shrink-0 w-14 h-20 rounded-2xl bg-white shadow-sm flex flex-col items-center justify-center">
+                <span class="text-[10px] opacity-60 mb-1">TUE</span><span class="text-lg font-bold">21</span><span class="text-[9px] opacity-60">07月</span>
+            </button>
+            <button onclick="showDay(8)" id="btn-8" class="date-btn flex-shrink-0 w-14 h-20 rounded-2xl bg-white shadow-sm flex flex-col items-center justify-center">
+                <span class="text-[10px] opacity-60 mb-1">WED</span><span class="text-lg font-bold">22</span><span class="text-[9px] opacity-60">07月</span>
+            </button>
+        </div>
+    </header>
+
+    <main class="px-6 mt-4">
+        <section id="sec-itinerary" class="section-view active">
+            
+            <!-- Day 1 -->
+            <div id="day-1" class="day-content active">
+                <div class="relative ml-2 timeline-container">
+                    <div class="flex flex-col items-start w-full">
+                        <div class="timeline-dot"></div>
+                        <div class="w-full pl-8 py-6">
+                            <div onclick="openMap('https://maps.app.goo.gl/LMyFVYJ6Tss4hihq8')" class="bg-white p-5 rounded-2xl shadow-sm border border-gray-100">
+                                <p class="text-[10px] font-bold text-gray-400 mb-1 uppercase tracking-tighter">入住</p>
+                                <h3 class="font-bold text-lg text-[#5D4037]">博多站前 Richmond 飯店</h3>
+                            </div>
+                            <div class="transport-square" onclick="toggleT(this)">
+                                <div class="flex items-center text-xs font-bold opacity-60"><i class="fa-solid fa-bus-simple mr-2"></i>交通資訊 (點擊展開)</div>
+                                <div class="transport-text">
+                                    1. 出境後搭接駁車到機場國內線，轉地鐵搭機場線(橘)坐到博多站後步行<br>
+                                    2. 直接在國際線搭公車到博多站
+                                </div>
+                            </div>
+                        </div>
+                        <div class="timeline-dot"></div>
+                    </div>
+                </div>
+                <h2 class="text-sm font-bold opacity-30 mt-8 mb-4 tracking-widest uppercase">額外景點</h2>
+                <div class="grid grid-cols-2 gap-4">
+                    <div onclick="openMap('https://maps.app.goo.gl/mS1QwwfVsuQz2kyo6')" class="bg-white p-4 rounded-2xl shadow-sm text-sm font-bold">友都八喜 (電器)</div>
+                    <div onclick="openMap('https://maps.app.goo.gl/nTWG3kdGvdFXQeYB9')" class="bg-white p-4 rounded-2xl shadow-sm text-sm font-bold">超市</div>
+                </div>
+            </div>
+
+            <!-- Day 2 -->
+            <div id="day-2" class="day-content">
+                <div class="relative ml-2 timeline-container">
+                    <div class="timeline-dot"></div>
+                    <div class="w-full pl-8 py-6"><div onclick="openMap('https://maps.app.goo.gl/md8M2frrQ1Kx4VeS6')" class="bg-white p-5 rounded-2xl shadow-sm"><p class="text-[10px] font-bold text-gray-400 mb-1 uppercase">11:00 取車</p><h3 class="font-bold text-lg">Nissan 租車博多車站南店</h3></div></div>
+                    <div class="timeline-dot"></div>
+                    <div class="w-full pl-8 py-6"><div onclick="openMap('https://maps.app.goo.gl/kkbnA1M4FnYdGrbB6')" class="bg-white p-5 rounded-2xl shadow-sm"><h3 class="font-bold text-lg">如意輪寺</h3></div></div>
+                    <div class="timeline-dot"></div>
+                    <div class="w-full pl-8 py-6"><div onclick="openMap('https://maps.app.goo.gl/7c9Mgizp2QKn4BhA9')" class="bg-white p-5 rounded-2xl shadow-sm"><h3 class="font-bold text-lg">英國小鎮</h3></div></div>
+                    <div class="timeline-dot"></div>
+                    <div class="w-full pl-8 py-6"><div class="bg-white p-5 rounded-2xl shadow-sm"><p class="text-[10px] font-bold text-gray-400 mb-1 uppercase">住宿</p><h3 class="font-bold text-lg">Kamon Inn Yufuin</h3></div></div>
+                    <div class="timeline-dot"></div>
+                    <div class="w-full pl-8 py-6"><div onclick="openMap('https://maps.app.goo.gl/gkfPx7QKbBvyDnVj7')" class="bg-white p-5 rounded-2xl shadow-sm"><h3 class="font-bold text-lg">金鱗湖</h3></div></div>
+                    <div class="timeline-dot"></div>
+                </div>
+                <h2 class="text-sm font-bold opacity-30 mt-8 mb-4 tracking-widest uppercase">額外景點</h2>
+                <div class="grid grid-cols-2 gap-4">
+                    <div onclick="openMap('https://maps.app.goo.gl/BieNuwdBmM5eaU499')" class="bg-white p-4 rounded-2xl shadow-sm text-sm font-bold">浮羽神社 (千本鳥居)</div>
+                    <div onclick="openMap('https://maps.app.goo.gl/4avRXy6AJf6y6ZWm7')" class="bg-white p-4 rounded-2xl shadow-sm text-sm font-bold">AEON 超市</div>
+                </div>
+            </div>
+
+            <!-- Day 3 -->
+            <div id="day-3" class="day-content">
+                <div class="relative ml-2 timeline-container">
+                    <div class="timeline-dot"></div>
+                    <div class="w-full pl-8 py-6">
+                        <div onclick="openMap('https://maps.app.goo.gl/P8evaoRKJuLvm24Y9')" class="bg-white p-5 rounded-2xl shadow-sm"><h3 class="font-bold text-lg">高千穗峽</h3></div>
+                        <div class="transport-square" onclick="toggleT(this)">
+                            <div class="flex items-center text-xs font-bold opacity-60"><i class="fa-solid fa-map-location-dot mr-2"></i>峽谷流程 (點擊展開)</div>
+                            <div class="transport-text">
+                                1. 第二停車場<br>2. 高千穗峽谷步道<br>3. 真名井瀑布<br>4. 用餐、購買紀念品等<br>5. 返回停車場
+                            </div>
+                        </div>
+                    </div>
+                    <div class="timeline-dot"></div>
+                    <div class="w-full pl-8 py-6"><div onclick="openMap('https://maps.app.goo.gl/kpVfvMePpKr6dosE9')" class="bg-white p-5 rounded-2xl shadow-sm"><h3 class="font-bold text-lg">上色見熊野座神社</h3></div></div>
+                    <div class="timeline-dot"></div>
+                    <div class="w-full pl-8 py-6"><div onclick="openMap('https://maps.app.goo.gl/tDiupNCLm4Z6D5s27')" class="bg-white p-5 rounded-2xl shadow-sm"><h3 class="font-bold text-lg">草千里之濱</h3></div></div>
+                    <div class="timeline-dot"></div>
+                    <div class="w-full pl-8 py-6"><div class="bg-white p-5 rounded-2xl shadow-sm"><p class="text-[10px] font-bold text-gray-400 mb-1 uppercase">住宿</p><h3 class="font-bold text-lg">fav KUMAMOTO</h3></div></div>
+                    <div class="timeline-dot"></div>
+                </div>
+                <h2 class="text-sm font-bold opacity-30 mt-8 mb-4 tracking-widest uppercase">額外景點</h2>
+                <div class="grid grid-cols-1 gap-4">
+                    <div onclick="openMap('https://maps.app.goo.gl/hZZ1Rgdt8EAEmTdy6')" class="bg-white p-4 rounded-2xl shadow-sm text-sm font-bold">高千穗小火車</div>
+                    <div onclick="openMap('https://maps.app.goo.gl/6e5n4d1FJ2neV6536')" class="bg-white p-4 rounded-2xl shadow-sm text-sm font-bold">天安河原</div>
+                    <div onclick="openMap('https://maps.app.goo.gl/DzQtZog3pmK1DCcP9')" class="bg-white p-4 rounded-2xl shadow-sm text-sm font-bold">冰淇淋</div>
+                    
+                    <div class="extra-spot-group">
+                        <div onclick="openMap('https://maps.app.goo.gl/fdMGBiZAX1SQ7a4N7')" class="extra-spot-card">熊本車站</div>
+                        <div class="extra-transport-square" onclick="toggleT(this)">
+                            <div class="text-[10px] font-bold opacity-50 uppercase tracking-tighter">交通 (點擊展開)</div>
+                            <div class="transport-text">步行到吳服町站，搭到熊本站前</div>
+                        </div>
+                    </div>
+
+                    <div class="extra-spot-group">
+                        <div onclick="openMap('https://maps.app.goo.gl/jDpXP4mkLjRT1vHV6')" class="extra-spot-card">上下通商店街</div>
+                        <div class="extra-transport-square" onclick="toggleT(this)">
+                            <div class="text-[10px] font-bold opacity-50 uppercase tracking-tighter">交通 (點擊展開)</div>
+                            <div class="transport-text">步行到河原町站，搭到熊本城。市役所前</div>
+                        </div>
+                    </div>
+
+                    <div onclick="openMap('https://maps.app.goo.gl/Jas5UTg1SL6XPCxr8')" class="bg-white p-4 rounded-2xl shadow-sm text-sm font-bold text-[#5D4037]">屋台村</div>
+                </div>
+            </div>
+
+            <!-- Day 4 -->
+            <div id="day-4" class="day-content">
+                <div class="relative ml-2 timeline-container">
+                    <div class="timeline-dot"></div>
+                    <div class="w-full pl-8 py-6"><div onclick="openMap('https://maps.app.goo.gl/PuoEEN15EGxNFvTx9')" class="bg-white p-5 rounded-2xl shadow-sm"><h3 class="font-bold text-lg">熊本城</h3></div></div>
+                    <div class="timeline-dot"></div>
+                    <div class="w-full pl-8 py-6"><div class="bg-white p-5 rounded-2xl shadow-sm"><h3 class="font-bold text-lg">城彩苑</h3></div></div>
+                    <div class="timeline-dot"></div>
+                    <div class="w-full pl-8 py-6">
+                        <div onclick="openMap('https://maps.app.goo.gl/HFRcrMiyuEdMJPeq5')" class="bg-white p-5 rounded-2xl shadow-sm"><p class="text-[10px] font-bold text-gray-400 mb-1 uppercase">入住</p><h3 class="font-bold text-lg">Tenjin TUMUGU</h3></div>
+                        <div class="transport-square" onclick="toggleT(this)">
+                            <div class="flex items-center text-xs font-bold opacity-60"><i class="fa-solid fa-car mr-2"></i>還車及交通方案 (點擊展開)</div>
+                            <div class="transport-text">
+                                1. 還車後搭計程車過去，但怕行李載不下<br>
+                                2. 先開到住宿放行李跟CHECK IN(住宿有停車位)，再回去還車(要注意時間)<br>
+                                3. 大眾交通工具：<br>
+                                &nbsp;&nbsp;(1) 走回博多車站，搭七隈線(綠)到天神南站，再步行前往<br>
+                                &nbsp;&nbsp;(2) 公車(不好抓時間、帶行李麻煩)
+                            </div>
+                        </div>
+                    </div>
+                    <div class="timeline-dot"></div>
+                    <div class="w-full pl-8 py-6"><div onclick="openMap('https://www.google.com/maps/search/?api=1&query=Nissan+Rent+A+Car+Hakata+Station+South')" class="bg-white p-5 rounded-2xl shadow-sm"><p class="text-[10px] font-bold text-gray-400 mb-1 uppercase font-bold">19:00 還車</p><h3 class="font-bold text-lg">Nissan 租車博多車站南店</h3></div></div>
+                    <div class="timeline-dot"></div>
+                </div>
+                <h2 class="text-sm font-bold opacity-30 mt-8 mb-4 tracking-widest uppercase">額外景點</h2>
+                <div class="grid grid-cols-2 gap-4">
+                    <div onclick="openMap('https://maps.app.goo.gl/Y3Y9JeVBmpS9WuFRA')" class="bg-white p-4 rounded-2xl shadow-sm text-sm font-bold">上下通商店街</div>
+                    <div onclick="openMap('https://maps.app.goo.gl/De6fZsbHXZWdEHzo7')" class="bg-white p-4 rounded-2xl shadow-sm text-sm font-bold">熊本熊廣場</div>
+                    <div class="bg-white p-4 rounded-2xl shadow-sm text-sm font-bold">中洲屋台</div>
+                    <div class="bg-white p-4 rounded-2xl shadow-sm text-sm font-bold">櫛田神社</div>
+                </div>
+            </div>
+
+            <!-- Day 5 -->
+            <div id="day-5" class="day-content">
+                <div class="bg-[#FDFBF7] border border-[#E0D8C8] p-6 rounded-2xl mb-8 shadow-sm">
+                    <h3 class="font-bold text-lg mb-4 text-[#5D4037]"><i class="fa-solid fa-train-subway mr-2"></i>當日交通動線</h3>
+                    <div class="text-base space-y-4 text-[#5D4037] leading-relaxed">
+                        <p>1. 步行至天神站，搭西鐵電車(橘紅T)至「西鐵柳川站」(西鐵天神大牟田線)，接遊船與逛街。</p>
+                        <p>2. 結束後搭西鐵電車至「二日市站」(西鐵天神大牟田線)換車至「太宰府站」(西鐵太宰府線)。</p>
+                        <p>3. 回程同樣先搭到二日市站，換車回天神站再步行回飯店。</p>
+                    </div>
+                </div>
+                <div class="relative ml-2 timeline-container">
+                    <div class="timeline-dot"></div>
+                    <div class="w-full pl-8 py-6"><div onclick="openMap('https://www.google.com/maps/search/?api=1&query=Yanagawa+Cruise')" class="bg-white p-5 rounded-2xl shadow-sm"><h3 class="font-bold text-lg">柳川遊船</h3></div></div>
+                    <div class="timeline-dot"></div>
+                    <div class="w-full pl-8 py-6"><div onclick="openMap('https://www.google.com/maps/search/?api=1&query=Dazaifu+Tenmangu')" class="bg-white p-5 rounded-2xl shadow-sm"><h3 class="font-bold text-lg">太宰府天滿宮</h3></div></div>
+                    <div class="timeline-dot"></div>
+                </div>
+            </div>
+
+            <!-- Day 6 -->
+            <div id="day-6" class="day-content">
+                <div class="relative ml-2 timeline-container">
+                    <div class="timeline-dot"></div>
+                    <div class="w-full pl-8 py-6">
+                        <div onclick="openMap('https://maps.app.goo.gl/sjE5Y5K51ZvVkxGn6')" class="bg-white p-5 rounded-2xl shadow-sm"><h3 class="font-bold text-lg">門司港懷舊區</h3></div>
+                        <div class="transport-square" onclick="toggleT(this)">
+                            <div class="flex items-center text-xs font-bold opacity-60"><i class="fa-solid fa-route mr-2"></i>交通 (去程順序)</div>
+                            <div class="transport-text">
+                                1. 搭七隈線(綠)到博多站<br>
+                                2. 搭JR音速・日輪・日向(灰)到小倉站<br>
+                                3. 轉鹿兒島本線(橘紅)到門司港站
+                            </div>
+                        </div>
+                    </div>
+                    <div class="timeline-dot"></div>
+                    <div class="w-full pl-8 py-6">
+                        <div onclick="openMap('https://maps.app.goo.gl/fg29WDzPCLRVnyeu5')" class="bg-white p-5 rounded-2xl shadow-sm"><h3 class="font-bold text-lg">小倉城</h3></div>
+                        <div class="transport-square" onclick="toggleT(this)">
+                            <div class="flex items-center text-xs font-bold opacity-60"><i class="fa-solid fa-route mr-2"></i>交通 (回程順序)</div>
+                            <div class="transport-text">
+                                1. 搭鹿兒島本線(橘紅)回到小倉站<br>
+                                2. 搭JR音速・日輪・日向(灰)到博多站<br>
+                                3. 搭七隈線(綠)到天神南站並步行回飯店
+                            </div>
+                        </div>
+                    </div>
+                    <div class="timeline-dot"></div>
+                </div>
+                <h2 class="text-sm font-bold opacity-30 mt-8 mb-4 tracking-widest uppercase">額外景點</h2>
+                <div class="grid grid-cols-1 gap-4">
+                    <div class="extra-spot-group">
+                        <div onclick="openMap('https://maps.app.goo.gl/cthsGkpL4u9kPQ328')" class="extra-spot-card !text-base">THE OUTLETS KITAKYUSHU</div>
+                        <div class="extra-transport-square" onclick="toggleT(this)">
+                            <div class="text-xs font-bold opacity-60 uppercase tracking-tighter">交通 (點擊展開)</div>
+                            <div class="transport-text !text-[1.1rem]">
+                                從小倉站搭鹿兒島本線(橘紅)到太空世界站，再步行過去<br><br>
+                                <b>回飯店：</b>搭鹿兒島本線(橘紅)回小倉站，再搭JR音速(灰)到博多，接七隈線到天神南
+                            </div>
+                        </div>
+                    </div>
+                    <div onclick="openMap('https://maps.app.goo.gl/a9CPd4Qx5y6dmYcm9')" class="bg-white p-4 rounded-2xl shadow-sm text-sm font-bold">魚町銀天街 (商店街)</div>
+                    <div onclick="openMap('https://maps.app.goo.gl/iJmMwJZiKLVsjwxS7')" class="bg-white p-4 rounded-2xl shadow-sm text-sm font-bold">門司港燒咖哩</div>
+                    <div class="bg-white p-4 rounded-2xl shadow-sm text-sm font-bold">藍翼門司吊橋</div>
+                </div>
+            </div>
+
+            <!-- Day 7 -->
+            <div id="day-7" class="day-content">
+                <div class="relative ml-2 timeline-container">
+                    <div class="timeline-dot"></div>
+                    <div class="w-full pl-8 py-6"><div onclick="openMap('https://www.google.com/maps/search/?api=1&query=Canal+City+Hakata')" class="bg-white p-5 rounded-2xl shadow-sm"><h3 class="font-bold text-lg">博多運河城</h3></div></div>
+                    <div class="timeline-dot"></div>
+                    <div class="w-full pl-8 py-6">
+                        <div onclick="openMap('https://maps.app.goo.gl/6aVFwcdH6hejYQ9c8')" class="bg-white p-5 rounded-2xl shadow-sm"><h3 class="font-bold text-lg">PayPay Dome</h3></div>
+                        <div class="transport-square" onclick="toggleT(this)">
+                            <div class="flex items-center text-xs font-bold opacity-60"><i class="fa-solid fa-baseball mr-2"></i>前往球場方式 (點擊展開)</div>
+                            <div class="transport-text">
+                                1. 走到天神站搭機場線(橘)到唐人町，再步行到球場<br>
+                                2. 走到Tenjin Minami搭301、62、300、W1(其中一種)到Fukuhama 2-chome，再步行過去
+                            </div>
+                        </div>
+                    </div>
+                    <div class="timeline-dot"></div>
+                </div>
+                <h2 class="text-sm font-bold opacity-30 mt-8 mb-4 tracking-widest uppercase">額外景點</h2>
+                <div class="grid grid-cols-2 gap-4">
+                    <div onclick="openMap('https://maps.app.goo.gl/BPa5xqGupvfY9TQKA')" class="bg-white p-4 rounded-2xl shadow-sm text-sm font-bold">王貞治棒球紀念館</div>
+                    <div onclick="openMap('https://maps.app.goo.gl/Fmj4Dsuw7jtGiuUTA')" class="bg-white p-4 rounded-2xl shadow-sm text-sm font-bold">咖啡廳</div>
+                </div>
+            </div>
+
+            <!-- Day 8 -->
+            <div id="day-8" class="day-content">
+                <div class="relative ml-2 timeline-container">
+                    <div class="timeline-dot"></div>
+                    <div class="w-full pl-8 py-6"><div onclick="openMap('https://www.google.com/maps/search/?api=1&query=Kushida+Shrine')" class="bg-white p-5 rounded-2xl shadow-sm"><h3 class="font-bold text-lg">櫛田神社</h3></div></div>
+                    <div class="timeline-dot"></div>
+                    <div class="w-full pl-8 py-6"><div onclick="openMap('https://www.google.com/maps/search/?api=1&query=Fukuoka+Airport')" class="bg-white p-5 rounded-2xl shadow-sm"><h3 class="font-bold text-lg text-[#5D4037]">福岡機場</h3></div></div>
+                    <div class="timeline-dot"></div>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- 地圖分頁 -->
+        <section id="sec-map" class="section-view">
+            <div class="bg-white p-6 rounded-3xl shadow-sm mb-6">
+                <h3 class="text-xl font-bold mb-4">快速定位</h3>
+                <div class="space-y-4">
+                    <button onclick="openMap('https://www.google.com/maps/search/Hakata+Station')" class="w-full py-5 bg-[#F7F3EB] rounded-2xl font-bold flex justify-between px-6 transition-all active:scale-95"><span>博多車站</span><i class="fa-solid fa-location-arrow opacity-40"></i></button>
+                    <button onclick="openMap('https://www.google.com/maps/search/Tenjin+Station')" class="w-full py-5 bg-[#F7F3EB] rounded-2xl font-bold flex justify-between px-6 transition-all active:scale-95"><span>天神/大名</span><i class="fa-solid fa-location-arrow opacity-40"></i></button>
+                    <button onclick="openMap('https://www.google.com/maps/search/Kumamoto+Castle')" class="w-full py-5 bg-[#F7F3EB] rounded-2xl font-bold flex justify-between px-6 transition-all active:scale-95"><span>熊本區域</span><i class="fa-solid fa-location-arrow opacity-40"></i></button>
+                    <button onclick="openMap('https://www.google.com/maps/search/Yufuin+Station')" class="w-full py-5 bg-[#F7F3EB] rounded-2xl font-bold flex justify-between px-6 transition-all active:scale-95"><span>由布院地區</span><i class="fa-solid fa-location-arrow opacity-40"></i></button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- 底部導覽 -->
+    <nav class="fixed bottom-0 left-0 right-0 max-w-md mx-auto bg-white/95 backdrop-blur-md border-t border-gray-100 flex justify-around py-4 px-6 z-30">
+        <div id="nav-itinerary" onclick="switchSection('itinerary')" class="nav-item flex flex-col items-center active">
+            <i class="fa-solid fa-calendar-day text-xl"></i><span class="text-[10px] mt-1 font-bold">行程</span>
+        </div>
+        <div id="nav-map" onclick="switchSection('map')" class="nav-item flex flex-col items-center">
+            <i class="fa-solid fa-map-location-dot text-xl"></i><span class="text-[10px] mt-1 font-bold">地圖</span>
+        </div>
+    </nav>
+
+    <script>
+        function showDay(day) {
+            document.querySelectorAll('.day-content').forEach(el => el.classList.remove('active'));
+            document.getElementById('day-' + day).classList.add('active');
+            document.querySelectorAll('.date-btn').forEach(btn => btn.classList.remove('active'));
+            document.getElementById('btn-' + day).classList.add('active');
+            
+            const btn = document.getElementById('btn-' + day);
+            btn.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function switchSection(section) {
+            document.querySelectorAll('.section-view').forEach(s => s.classList.remove('active'));
+            document.getElementById('sec-' + section).classList.add('active');
+            document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+            document.getElementById('nav-' + section).classList.add('active');
+            document.getElementById('view-title').innerText = section === 'itinerary' ? '福岡行程' : '探索地圖';
+            document.getElementById('date-scroll').style.display = section === 'itinerary' ? 'flex' : 'none';
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function toggleT(square) {
+            const text = square.querySelector('.transport-text');
+            text.classList.toggle('open');
+            const header = square.querySelector('.font-bold, .tracking-tighter');
+            if (text.classList.contains('open')) {
+                header.innerHTML = '<i class="fa-solid fa-chevron-up mr-2"></i>收起資訊';
+            } else {
+                if (header.innerHTML.includes('流程')) {
+                    header.innerHTML = '<i class="fa-solid fa-map-location-dot mr-2"></i>峽谷流程 (點擊展開)';
+                } else if (header.innerHTML.includes('還車')) {
+                    header.innerHTML = '<i class="fa-solid fa-car mr-2"></i>還車及交通方案 (點擊展開)';
+                } else if (header.innerHTML.includes('順序')) {
+                    header.innerHTML = header.innerHTML.includes('去程') ? '<i class="fa-solid fa-route mr-2"></i>交通 (去程順序)' : '<i class="fa-solid fa-route mr-2"></i>交通 (回程順序)';
+                } else if (header.innerHTML.includes('球場')) {
+                    header.innerHTML = '<i class="fa-solid fa-baseball mr-2"></i>前往球場方式 (點擊展開)';
+                } else {
+                    header.innerHTML = header.classList.contains('tracking-tighter') ? '交通 (點擊展開)' : '<i class="fa-solid fa-bus-simple mr-2"></i>交通資訊 (點擊展開)';
+                }
+            }
+        }
+
+        function openMap(url) {
+            if(!url) return;
+            window.open(url, '_blank');
+        }
+    </script>
+</body>
+</html>
